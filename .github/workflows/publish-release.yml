@@ -1,0 +1,59 @@
+name: Build and Publish Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (例如: v1.0.0)'
+        required: true
+      release_name:
+        description: 'Release 名称'
+        required: true
+      release_notes:
+        description: 'Release 更新说明'
+        required: false
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install .NET MAUI workloads
+        run: dotnet workload install maui --source https://api.nuget.org/v3/index.json
+
+      - name: Restore dependencies
+        run: dotnet restore ChatBy.csproj
+
+      - name: Publish Windows package
+        run: dotnet publish ChatBy.csproj -c Release -f net8.0-windows10.0.19041.0 -o artifacts/windows
+
+      - name: Publish Android package
+        run: dotnet publish ChatBy.csproj -c Release -f net8.0-android -o artifacts/android
+
+      - name: Compress artifacts
+        run: |
+          Compress-Archive -Path artifacts\windows\* -DestinationPath ChatBy-windows.zip
+          Compress-Archive -Path artifacts\android\* -DestinationPath ChatBy-android.zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag_name }}
+          name: ${{ github.event.inputs.release_name }}
+          body: ${{ github.event.inputs.release_notes }}
+          files: |
+            ChatBy-windows.zip
+            ChatBy-android.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

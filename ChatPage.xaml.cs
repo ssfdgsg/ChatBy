@@ -1,97 +1,117 @@
+using System;
+using System.ComponentModel;
+using System.Threading.Tasks;
+using ChatBy.Models;
+using ChatBy.ViewModels;
+using Microsoft.Maui.ApplicationModel;
+
 namespace ChatBy
 {
     public partial class ChatPage : ContentPage
     {
-        private readonly API _api = new API();
-        private bool _isBusy = false;
+        private readonly API _api = new();
+        private readonly ChatPageViewModel _viewModel;
+        private bool _hasShownSettingsReminder;
 
         public ChatPage()
         {
             InitializeComponent();
+            _viewModel = new ChatPageViewModel();
+            BindingContext = _viewModel;
             CheckApiSettings();
         }
 
         private void CheckApiSettings()
         {
-            // ´ÓÆ«ºÃÉèÖÃ¼ÓÔØAPIÉèÖÃ
             API.BaseUrl = Preferences.Get("BaseUrl", "");
             API.ApiKey = Preferences.Get("ApiKey", "");
             API.Model = Preferences.Get("Model", "");
 
-            if (string.IsNullOrEmpty(API.BaseUrl) || string.IsNullOrEmpty(API.ApiKey) || string.IsNullOrEmpty(API.Model))
+            bool hasMissingSettings = string.IsNullOrEmpty(API.BaseUrl) || string.IsNullOrEmpty(API.ApiKey) || string.IsNullOrEmpty(API.Model);
+            if (hasMissingSettings && !_hasShownSettingsReminder)
             {
-                AddMessageBubble("ÇëÏÈÔÚÉèÖÃÒ³ÃæÅäÖÃAPI²ÎÊý", false);
+                AddMessage("âš ï¸ è¯·å‰å¾€è®¾ç½®é¡µé¢é…ç½® API ä¿¡æ¯", false);
+                _hasShownSettingsReminder = true;
+            }
+
+            if (!hasMissingSettings)
+            {
+                _hasShownSettingsReminder = false;
             }
         }
 
         private async void OnSendClicked(object sender, EventArgs e)
         {
-            if (_isBusy)
+            await SendMessageAsync();
+        }
+
+        private async void OnMessageCompleted(object sender, EventArgs e)
+        {
+            await SendMessageAsync();
+        }
+
+        private async Task SendMessageAsync()
+        {
+            if (_viewModel.IsBusy)
                 return;
 
-            string message = MessageEntry.Text?.Trim();
+            string? message = MessageEntry.Text?.Trim();
             if (string.IsNullOrEmpty(message))
                 return;
 
-            // Çå¿ÕÊäÈë¿ò
-            string userMessage = MessageEntry.Text;
+            string userMessage = message;
             MessageEntry.Text = string.Empty;
 
-            // Ìí¼ÓÓÃ»§ÏûÏ¢µ½ÁÄÌì½çÃæ
-            AddMessageBubble(userMessage, true);
+            AddMessage(userMessage, true);
+            await ScrollToBottom();
 
-            _isBusy = true;
+            _viewModel.IsBusy = true;
+            MessageEntry.IsEnabled = false;
+            SendButton.IsEnabled = false;
 
-            // Ìí¼ÓAIË¼¿¼ÖÐµÄÌáÊ¾
-            Label thinkingLabel = new Label
+            try
             {
-                Text = "ÕýÔÚË¼¿¼...",
-                TextColor = Colors.Gray,
-                FontSize = 14,
-                Margin = new Thickness(15, 0, 15, 0)
-            };
-            MessageContainer.Children.Add(thinkingLabel);
+                string response = await _api.SendMessageAsync(userMessage);
+                if (string.IsNullOrWhiteSpace(response))
+                {
+                    response = "æŠ±æ­‰ï¼Œæš‚æ—¶æ²¡æœ‰æ”¶åˆ°å›žå¤ï¼Œè¯·ç¨åŽå†è¯•ã€‚";
+                }
 
-            // ¹ö¶¯µ½µ×²¿
-            await Task.Delay(100);
-            await ChatScrollView.ScrollToAsync(0, ChatScrollView.ContentSize.Height, true);
-
-            // ·¢ËÍÇëÇóµ½API
-            string response = await _api.SendMessageAsync(userMessage);
-
-            // ÒÆ³ýË¼¿¼ÖÐµÄÌáÊ¾
-            MessageContainer.Children.Remove(thinkingLabel);
-
-            // Ìí¼ÓAI»Ø¸´µ½ÁÄÌì½çÃæ
-            AddMessageBubble(response, false);
-            _isBusy = false;
-
-            // ¹ö¶¯µ½µ×²¿
-            await Task.Delay(100);
-            await ChatScrollView.ScrollToAsync(0, ChatScrollView.ContentSize.Height, true);
+                AddMessage(response, false);
+                await ScrollToBottom();
+            }
+            finally
+            {
+                _viewModel.IsBusy = false;
+                MessageEntry.IsEnabled = true;
+                SendButton.IsEnabled = true;
+            }
         }
 
-        private void AddMessageBubble(string message, bool isUser)
+        private void AddMessage(string message, bool isUser)
         {
-            Frame bubble = new Frame
+            var chatMessage = new ChatMessage
             {
-                CornerRadius = 10,
-                Padding = new Thickness(10),
-                BackgroundColor = isUser ? Color.FromArgb("#DCF8C6") : Color.FromArgb("#FFFFFF"),
-                BorderColor = isUser ? Color.FromArgb("#DCF8C6") : Color.FromArgb("#E5E5E5"),
-                HasShadow = false,
-                Margin = isUser ? new Thickness(50, 5, 10, 5) : new Thickness(10, 5, 50, 5),
-                HorizontalOptions = isUser ? LayoutOptions.End : LayoutOptions.Start
+                Text = (message ?? string.Empty).Trim(),
+                IsUser = isUser,
+                Timestamp = DateTime.Now
             };
 
-            bubble.Content = new Label
-            {
-                Text = message,
-                TextColor = Colors.Black,
-                FontSize = 16,
-            };
+            _viewModel.Messages.Add(chatMessage);
+        }
 
-            MessageContainer.Children.Add(bubble);
+        private async Task ScrollToBottom()
+        {
+            if (_viewModel.Messages.Count == 0)
+            {
+                return;
+            }
+
+            var lastMessage = _viewModel.Messages[^1];
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                ChatCollectionView.ScrollTo(lastMessage, position: ScrollToPosition.End, animate: true);
+            });
         }
 
         protected override void OnAppearing()
@@ -99,5 +119,7 @@ namespace ChatBy
             base.OnAppearing();
             CheckApiSettings();
         }
+
+
     }
 }

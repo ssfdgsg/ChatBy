@@ -1,0 +1,143 @@
+name: Auto Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install MAUI workload
+        run: dotnet workload install maui --source https://api.nuget.org/v3/index.json
+
+      - name: Restore dependencies
+        run: dotnet restore ChatBy.csproj
+
+      - name: Build Windows x64
+        run: dotnet publish ChatBy.csproj -c Release -f net8.0-windows10.0.19041.0 -p:RuntimeIdentifier=win10-x64 -o artifacts/windows-x64
+
+      - name: Build Windows ARM64
+        run: dotnet publish ChatBy.csproj -c Release -f net8.0-windows10.0.19041.0 -p:RuntimeIdentifier=win10-arm64 -o artifacts/windows-arm64
+
+      - name: Package Windows x64
+        run: Compress-Archive -Path artifacts/windows-x64/* -DestinationPath ChatBy-Windows-x64.zip
+
+      - name: Package Windows ARM64
+        run: Compress-Archive -Path artifacts/windows-arm64/* -DestinationPath ChatBy-Windows-arm64.zip
+
+      - name: Upload Windows x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatBy-Windows-x64
+          path: ChatBy-Windows-x64.zip
+
+      - name: Upload Windows ARM64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatBy-Windows-arm64
+          path: ChatBy-Windows-arm64.zip
+
+  build-android:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install MAUI workload
+        run: dotnet workload install maui --source https://api.nuget.org/v3/index.json
+
+      - name: Restore dependencies
+        run: dotnet restore ChatBy.csproj
+
+      - name: Build Android APK
+        run: dotnet publish ChatBy.csproj -c Release -f net8.0-android -o artifacts/android
+
+      - name: Find APK file
+        id: find-apk
+        run: |
+          $apkPath = Get-ChildItem -Path artifacts/android -Filter *.apk -Recurse | Select-Object -First 1
+          if ($apkPath) {
+            Write-Output "APK_PATH=$($apkPath.FullName)" >> $env:GITHUB_OUTPUT
+            Copy-Item $apkPath.FullName -Destination ChatBy-Android.apk
+          }
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatBy-Android
+          path: ChatBy-Android.apk
+
+  create-release:
+    needs: [build-windows, build-android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Display structure
+        run: ls -R release-artifacts
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Release ${{ github.ref_name }}
+          body: |
+            ## ChatBy ${{ github.ref_name }}
+            
+            ### 📦 下载选项
+            
+            **Windows 平台:**
+            - `ChatBy-Windows-x64.zip` - Windows 10/11 x64
+            - `ChatBy-Windows-arm64.zip` - Windows 11 ARM64
+            
+            **Android 平台:**
+            - `ChatBy-Android.apk` - Android 5.0+
+            
+            ### ✨ 新功能
+            - 全新优化的现代化用户界面
+            - 改进的消息气泡设计
+            - 更好的加载状态指示
+            - 优化的设置页面布局
+            
+            ### 🐛 修复
+            - 修复了多个 UI 显示问题
+            - 改进了响应速度
+          files: |
+            release-artifacts/ChatBy-Windows-x64/ChatBy-Windows-x64.zip
+            release-artifacts/ChatBy-Windows-arm64/ChatBy-Windows-arm64.zip
+            release-artifacts/ChatBy-Android/ChatBy-Android.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
