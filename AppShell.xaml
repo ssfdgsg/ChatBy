@@ -4,20 +4,50 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:ChatBy"
-    Shell.FlyoutBehavior="Flyout">
+    Shell.FlyoutBehavior="Flyout"
+    Shell.BackgroundColor="#4F46E5"
+    Shell.ForegroundColor="White"
+    Shell.TabBarBackgroundColor="White"
+    Shell.TabBarForegroundColor="#4F46E5">
 
-    <FlyoutItem Title="聊天">
+    <Shell.FlyoutHeader>
+        <Grid HeightRequest="180" BackgroundColor="#4F46E5" Padding="20">
+            <VerticalStackLayout VerticalOptions="Center" Spacing="8">
+                <Label Text="💬 ChatBy"
+                       FontSize="32"
+                       FontAttributes="Bold"
+                       TextColor="White"
+                       HorizontalOptions="Start" />
+                <Label Text="智能对话助手"
+                       FontSize="16"
+                       TextColor="#C7D2FE"
+                       HorizontalOptions="Start" />
+            </VerticalStackLayout>
+        </Grid>
+    </Shell.FlyoutHeader>
+
+    <FlyoutItem Title="💬 聊天" FlyoutDisplayOptions="AsMultipleItems">
         <ShellContent
-            Title="聊天"
+            Title="💬 聊天"
             ContentTemplate="{DataTemplate local:ChatPage}"
             Route="ChatPage" />
     </FlyoutItem>
 
-    <FlyoutItem Title="设置">
+    <FlyoutItem Title="⚙️ 设置" FlyoutDisplayOptions="AsMultipleItems">
         <ShellContent
-            Title="设置"
+            Title="⚙️ 设置"
             ContentTemplate="{DataTemplate local:SettingsPage}"
             Route="SettingsPage" />
     </FlyoutItem>
+
+    <Shell.FlyoutFooter>
+        <Grid HeightRequest="60" BackgroundColor="#EEF2FF" Padding="20">
+            <Label Text="Powered by .NET MAUI"
+                   FontSize="12"
+                   TextColor="#64748B"
+                   VerticalOptions="Center"
+                   HorizontalOptions="Center" />
+        </Grid>
+    </Shell.FlyoutFooter>
 
 </Shell>

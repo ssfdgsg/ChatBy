@@ -1,33 +1,153 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:ChatBy.Models"
              x:Class="ChatBy.ChatPage"
-             Title="聊天">
-    <Grid RowDefinitions="*, Auto">
+             Title="聊天"
+             BackgroundColor="#F5F7FB">
+    <Grid RowDefinitions="Auto,*,Auto"
+          RowSpacing="18"
+          Padding="24,24,24,14">
+
+        <!-- Header -->
+        <VerticalStackLayout Grid.Row="0" Spacing="4">
+            <Label Text="ChatBy 助手"
+                   FontSize="26"
+                   FontAttributes="Bold"
+                   TextColor="#1F2937" />
+            <Label Text="随时随地与智能伙伴沟通"
+                   FontSize="14"
+                   TextColor="#64748B" />
+        </VerticalStackLayout>
+
         <!-- 聊天消息列表 -->
-        <ScrollView x:Name="ChatScrollView" Grid.Row="0">
-            <StackLayout x:Name="MessageContainer" Padding="10" Spacing="10">
-                <Label Text="欢迎使用ChatBy，开始聊天吧!" 
-                       HorizontalOptions="Center"
-                       Margin="0,20,0,0"
-                       FontSize="16"
-                       TextColor="Gray" />
-            </StackLayout>
-        </ScrollView>
+        <Grid Grid.Row="1">
+            <CollectionView x:Name="ChatCollectionView"
+                            ItemsSource="{Binding Messages}"
+                            SelectionMode="None"
+                            BackgroundColor="Transparent">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="14" />
+                </CollectionView.ItemsLayout>
+
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout Spacing="12"
+                                          HorizontalOptions="Center"
+                                          VerticalOptions="Center"
+                                          Padding="0,40">
+                        <Label Text="👋 欢迎使用 ChatBy"
+                               FontSize="22"
+                               FontAttributes="Bold"
+                               HorizontalOptions="Center"
+                               TextColor="#334155" />
+                        <Label Text="开始与 AI 助手对话吧"
+                               FontSize="15"
+                               HorizontalOptions="Center"
+                               TextColor="#64748B" />
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:ChatMessage">
+                        <Grid>
+                            <Border Padding="16"
+                                    BackgroundColor="{Binding BubbleColor}"
+                                    HorizontalOptions="{Binding BubbleAlignment}"
+                                    Margin="{Binding BubbleMargin}"
+                                    StrokeThickness="0"
+                                    MaximumWidthRequest="360">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="20" />
+                                </Border.StrokeShape>
+                                <Border.Shadow>
+                                    <Shadow Brush="#1E293B"
+                                            Opacity="0.12"
+                                            Radius="12"
+                                            Offset="0,4" />
+                                </Border.Shadow>
+                                <VerticalStackLayout Spacing="6">
+                                    <Label Text="{Binding SenderName}"
+                                           FontSize="12"
+                                           TextColor="{Binding SubtitleColor}"
+                                           HorizontalOptions="{Binding MetadataAlignment}" />
+                                    <Label Text="{Binding Text}"
+                                           FontSize="16"
+                                           TextColor="{Binding TextColor}"
+                                           LineBreakMode="WordWrap" />
+                                    <Label Text="{Binding TimeText}"
+                                           FontSize="12"
+                                           TextColor="{Binding SubtitleColor}"
+                                           HorizontalOptions="{Binding MetadataAlignment}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Grid x:Name="BusyOverlay"
+                  BackgroundColor="#80000000"
+                  IsVisible="{Binding IsBusy}">
+                <VerticalStackLayout Spacing="12"
+                                     HorizontalOptions="Center"
+                                     VerticalOptions="Center">
+                    <ActivityIndicator IsRunning="True"
+                                       Color="White"
+                                       HeightRequest="40"
+                                       WidthRequest="40" />
+                    <Label Text="AI 正在思考..."
+                           FontAttributes="Bold"
+                           TextColor="White"
+                           HorizontalOptions="Center" />
+                </VerticalStackLayout>
+            </Grid>
+        </Grid>
 
         <!-- 输入区域 -->
-        <Grid Grid.Row="1" ColumnDefinitions="*, Auto" Padding="10" BackgroundColor="#f5f5f5">
-            <Entry x:Name="MessageEntry" 
-                   Placeholder="输入消息..." 
-                   Grid.Column="0" 
-                   Margin="0,0,5,0"
-                   HeightRequest="50" />
-            <Button Text="发送" 
-                    Grid.Column="1" 
-                    Clicked="OnSendClicked" 
-                    WidthRequest="80"
-                    BackgroundColor="#512BD4"
-                    TextColor="White" />
-        </Grid>
+        <Border Grid.Row="2"
+                StrokeThickness="0"
+                BackgroundColor="White"
+                Padding="14"
+                Margin="0,4,0,0">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="28" />
+            </Border.StrokeShape>
+            <Border.Shadow>
+                <Shadow Brush="#0F172A"
+                        Opacity="0.08"
+                        Radius="18"
+                        Offset="0,6" />
+            </Border.Shadow>
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="12">
+                <Entry x:Name="MessageEntry"
+                       Placeholder="输入消息..."
+                       FontSize="16"
+                       TextColor="#1F2937"
+                       PlaceholderColor="#94A3B8"
+                       BackgroundColor="Transparent"
+                       Completed="OnMessageCompleted"
+                       VerticalOptions="Center"
+                       Keyboard="Chat" />
+                <Button x:Name="SendButton"
+                        Grid.Column="1"
+                        Text="发送"
+                        Clicked="OnSendClicked"
+                        HeightRequest="48"
+                        Padding="22,0"
+                        CornerRadius="24"
+                        FontSize="16"
+                        FontAttributes="Bold"
+                        BackgroundColor="#4F46E5"
+                        TextColor="White">
+                    <Button.Shadow>
+                        <Shadow Brush="#4F46E5"
+                                Opacity="0.24"
+                                Radius="12"
+                                Offset="0,4" />
+                    </Button.Shadow>
+                </Button>
+            </Grid>
+        </Border>
     </Grid>
 </ContentPage>
